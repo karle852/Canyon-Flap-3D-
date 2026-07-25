@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Canyon Flap 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+ <style>
+  :root{
+    --sky-top:#3a2a5c;
+    --sky-mid:#a3477a;
+    --sky-bottom:#ff8a5c;
+    --sun:#ffd37a;
+    --rock:#c1502e;
+    --rock-dark:#8a3a20;
+    --sand:#e3b06e;
+    --cream:#fbead1;
+    --ink:#2b1a2e;
+    --accent:#ffb84d;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{
+    margin:0; padding:0; width:100%; height:100%; overflow:hidden;
+    font-family:'Inter',sans-serif;
+    background: linear-gradient(to bottom, var(--sky-top) 0%, var(--sky-mid) 55%, var(--sky-bottom) 100%);
+    touch-action: none;
+    user-select: none;
+  }
+  #game-container{
+    position:relative; width:100vw; height:100vh; overflow:hidden;
+  }
+  canvas#three-canvas{
+    position:absolute; top:0; left:0; width:100%; height:100%; display:block;
+  }
+
+  #sky-layer{
+    position:absolute; inset:0; z-index:0; pointer-events:none; overflow:hidden;
+  }
+  #sun{
+    position:absolute; left:50%; top:22%; width:140px; height:140px; border-radius:50%;
+    background: radial-gradient(circle at 50% 50%, var(--sun) 0%, rgba(255,211,122,0.55) 45%, rgba(255,211,122,0) 72%);
+    transform:translate(-50%,-50%);
+    filter: blur(1px);
+  }
+  .cloud{
+    position:absolute; background: rgba(255,235,214,0.35); border-radius:50px;
+    filter: blur(2px);
+  }
+
+  #hud{
+    position:absolute; inset:0; z-index:5; pointer-events:none;
+    font-family:'Fredoka', sans-serif;
+  }
+  #score-display{
+    position:absolute; top:28px; left:50%; transform:translateX(-50%);
+    font-size:56px; font-weight:700; color:var(--cream);
+    text-shadow: 0 3px 0 rgba(0,0,0,0.25), 0 0 24px rgba(0,0,0,0.15);
+    letter-spacing:2px;
+    opacity:0; transition:opacity .3s ease;
+  }
+  #score-display.show{opacity:1;}
+
+  #best-pill{
+    position:absolute; top:38px; right:24px;
+    background:rgba(43,26,46,0.35); backdrop-filter:blur(4px);
+    color:var(--cream); padding:8px 16px; border-radius:999px;
+    font-size:14px; font-weight:600; letter-spacing:0.5px;
+    border:1px solid rgba(255,255,255,0.25);
+    opacity:1;
+  }
+  #token-pill{
+    position:absolute; top:38px; left:24px;
+    background:rgba(255,255,255,0.22); backdrop-filter:blur(4px);
+    color:var(--ink); padding:8px 16px; border-radius:999px;
+    font-size:14px; font-weight:600; letter-spacing:0.5px;
+    border:1px solid rgba(255,255,255,0.35);
+    opacity:1;
+  }
+
+  .option-group{ text-align:left; margin-bottom:14px; }
+  .group-title{
+    font-size:11px; letter-spacing:1.5px; text-transform:uppercase;
+    color:#6b5a63; margin-bottom:8px; font-weight:700;
+  }
+  .choice-row,
+  .world-grid{
+    display:grid; gap:8px;
+  }
+  .choice-row{ grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .world-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:8px; }
+  .option-btn{
+    background:rgba(255,255,255,0.9); border:2px solid rgba(255,255,255,0.8);
+    color:var(--ink); border-radius:14px; padding:10px 8px;
+    font-size:13px; font-weight:700; cursor:pointer; transition:transform .08s ease, border-color .2s ease, box-shadow .2s ease;
+    text-align:center; line-height:1.3;
+  }
+  .option-btn span{ display:block; font-size:10px; color:#7d6a67; margin-top:2px; font-weight:600; }
+  .option-btn.selected{
+    background: linear-gradient(135deg, rgba(255,203,112,0.95), rgba(255,184,77,0.95));
+    border-color:rgba(255,161,41,0.95);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    transform:translateY(-1px);
+    color:var(--ink);
+  }
+  .option-btn:active{ transform: translateY(2px); }
+
+  .overlay{
+    position:absolute; inset:0; z-index:10;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:16px;
+    background: linear-gradient(to bottom, rgba(43,26,46,0.15), rgba(43,26,46,0.55));
+    pointer-events:auto;
+  }
+  .overlay.hidden{display:none;}
+
+  .card{
+    background: rgba(251, 234, 209, 0.96);
+    border-radius: 24px;
+    padding: 20px 24px 24px;
+    max-width: 560px;
+    width: 94%;
+    max-height: 94vh;
+    overflow-y: auto;
+    border: 4px solid #54c029;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.3);
+  }
+  .card::-webkit-scrollbar{ width:4px; }
+  .card::-webkit-scrollbar-thumb{ background:#c1502e; border-radius:8px; }
+
+  .title{
+    font-family:'Fredoka', sans-serif;
+    font-size:36px; font-weight:700; color:var(--ink);
+    margin:0 0 2px;
+    letter-spacing:1px;
+  }
+  .title span{color:var(--rock);}
+  .subtitle{
+    font-size:13px; color:#6b5a63; margin:0 0 16px; font-weight:600;
+    letter-spacing:1px; text-transform:uppercase;
+  }
+
+  .bird-icon{
+    width:48px; height:48px; margin:0 auto 12px;
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  .btn{
+    font-family:'Fredoka', sans-serif;
+    display:inline-block; width:100%;
+    background: linear-gradient(to bottom, #ffcb70, var(--accent));
+    color:var(--ink); font-size:18px; font-weight:600;
+    border:none; border-radius:14px; padding:14px 20px;
+    cursor:pointer; letter-spacing:0.5px;
+    box-shadow: 0 5px 0 #c67f1f, 0 8px 16px rgba(0,0,0,0.2);
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+  .btn:active{
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #c67f1f, 0 4px 10px rgba(0,0,0,0.15);
+  }
+  .btn.secondary{
+    background: rgba(255,255,255,0.95);
+    color: var(--ink);
+    border:2px solid rgba(255,192,82,0.8);
+    box-shadow: 0 4px 0 #c67f1f33, 0 6px 12px rgba(0,0,0,0.12);
+    color: var(--ink) !important;
+  }
+  .btn.secondary:active{
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #c67f1f33, 0 3px 8px rgba(0,0,0,0.1);
+  }
+  .btn.owned{ background:rgba(196,255,183,0.95); color:#2d3f24; }
+  .option-btn.locked{ opacity:0.6; }
+
+  .btn-sm{
+    font-size:14px; padding:10px 14px; border-radius:12px;
+  }
+
+  .instructions{
+    font-size:13px; color:#6b5a63; margin:12px 0 16px; line-height:1.5; font-weight:600;
+  }
+  .instructions kbd{
+    background:#fff; border-radius:6px; padding:2px 8px; border:1px solid #e0cfa8;
+    font-family:'Inter',sans-serif; font-weight:800; font-size:11px;
+  }
+
+  .shop-grid{
+    display:grid; gap:10px; margin:10px 0 14px;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+  .skin-card{
+    background: rgba(255,255,255,0.92);
+    border:2px solid rgba(255,182,73,0.25);
+    border-radius:14px; padding:10px 12px;
+    text-align:left;
+  }
+  .skin-preview{
+    width:100%; height:70px; border-radius:12px; overflow:hidden;
+    display:flex; align-items:flex-end; padding:6px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
+    background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(0,0,0,0.12));
+    margin-bottom:8px;
+  }
+  .skin-preview .preview-body{
+    width:100%; height:100%; border-radius:10px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.18), rgba(0,0,0,0.12));
+  }
+  .skin-info{ display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; }
+  .skin-name{ font-size:14px; font-weight:800; color:var(--ink); }
+  .skin-price{ font-size:13px; font-weight:800; color:#c76b2e; }
+  .store-desc{ font-size:10px; color:#77615f; }
+
+  .shop-actions{ display:grid; gap:8px; margin-top:12px; }
+  .shop-header{ text-align:left; margin-bottom:8px; }
+
+  .stats-row{
+    display:flex; gap:10px; margin-bottom:16px;
+  }
+  .stat-box{
+    flex:1; background:rgba(193,80,46,0.08); border-radius:12px; padding:10px 6px;
+    border:2px solid rgba(193,80,46,0.15);
+  }
+  .stat-label{
+    font-size:10px; text-transform:uppercase; letter-spacing:1px; color:#8a6f5c; font-weight:800;
+    margin-bottom:2px;
+  }
+  .stat-value{
+    font-size:26px; font-weight:700; color:var(--rock); font-family:'Fredoka', sans-serif;
+  }
+  .new-best{
+    display:none;
+    font-size:13px; font-weight:800; color:#b8860b; margin-top:-10px; margin-bottom:12px;
+    letter-spacing:0.5px;
+  }
+  .new-best.show{display:block;}
+
+  .btn-group{
+    display:grid; grid-template-columns:1fr 1fr; gap:8px;
+    margin-top:6px;
+  }
+
+  @media (max-width:480px){
+    #score-display{font-size:36px; top:16px;}
+    .title{font-size:28px;}
+    .card{padding:16px 14px 18px; border-radius:18px; max-height:96vh;}
+    .shop-grid{ grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+    .option-btn{ font-size:12px; padding:8px 6px; }
+    .btn{ font-size:16px; padding:12px 16px; }
+    .stat-value{ font-size:22px; }
+    #best-pill, #token-pill{ font-size:12px; padding:6px 12px; top:28px; }
+    .btn-group{ grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="game-container">
+  <div id="loading">Loading Game...</div>
+  <div id="sky-layer">
+    <div id="sun"></div>
+  </div>
+  <canvas id="three-canvas"></canvas>
+
+  <div id="hud">
+    <div id="score-display">0</div>
+    <div id="best-pill">Best: <span id="best-inline">0</span></div>
+    <div id="token-pill">🪙 <span id="token-inline">0</span></div>
+  </div>
+
+  <div id="start-screen" class="overlay">
+    <div class="card">
+      <div class="bird-icon">
+        <svg width="48" height="48" viewBox="0 0 64 64">
+          <ellipse cx="32" cy="34" rx="20" ry="17" fill="#ffb84d"/>
+          <ellipse cx="20" cy="30" rx="10" ry="7" fill="#ff9a3d" transform="rotate(-20 20 30)"/>
+          <circle cx="42" cy="28" r="5" fill="#2b1a2e"/>
+          <path d="M50 33 L60 30 L50 38 Z" fill="#e8622c"/>
+        </svg>
+      </div>
+      <h1 class="title">Canyon <span>Flap</span> 3D</h1>
+      <p class="subtitle">Choose world, difficulty, and skin before starting</p>
+      
+      <div class="option-group">
+        <div class="group-title">🌍 Select World</div>
+        <div class="world-grid">
+          <button class="option-btn world-btn selected" data-world="0">Desert<br><span>Sand Pillars</span></button>
+          <button class="option-btn world-btn" data-world="1">Forest<br><span>Green Pillars</span></button>
+          <button class="option-btn world-btn" data-world="2">Beach<br><span>Ocean View</span></button>
+          <button class="option-btn world-btn" data-world="3">Fantasy<br><span>Techno-Magic</span></button>
+        </div>
+      </div>
+      
+      <div class="option-group">
+        <div class="group-title">🎯 Difficulty Level</div>
+        <div class="choice-row">
+          <button class="option-btn diff-btn" data-diff="easy">Easy</button>
+          <button class="option-btn diff-btn selected" data-diff="medium">Medium</button>
+          <button class="option-btn diff-btn" data-diff="hard">Hard</button>
+        </div>
+      </div>
+      
+      <div class="option-group">
+        <div class="group-title">🎨 Bird Skin</div>
+        <div class="choice-row" style="grid-template-columns: repeat(3, 1fr); gap: 6px;">
+          <button class="option-btn skin-btn selected" data-skin="0">Gold<br><span>Free</span></button>
+          <button class="option-btn skin-btn locked" data-skin="1">Ice<br><span>Buy 150</span></button>
+          <button class="option-btn skin-btn locked" data-skin="2">Fire<br><span>Buy 200</span></button>
+          <button class="option-btn skin-btn locked" data-skin="3">Neon<br><span>Buy 300</span></button>
+          <button class="option-btn skin-btn locked" data-skin="4">Mythic<br><span>Buy 450</span></button>
+        </div>
+      </div>
+      
+      <div class="btn-group">
+        <button class="btn secondary btn-sm" id="open-shop-btn">🛒 Shop</button>
+        <button class="btn btn-sm" id="start-btn">🚀 Start Game</button>
+      </div>
+      
+      <p class="instructions">
+        Press <kbd>Space</kbd> or Tap / Click screen to Flap
+      </p>
+    </div>
+  </div>
+
+  <div id="shop-screen" class="overlay hidden">
+    <div class="card">
+      <div class="shop-header">
+        <h1 class="title">🛒 <span>Shop</span></h1>
+        <p class="subtitle">Choose bird skin and adjust difficulty</p>
+        <div style="font-size:20px; font-weight:700; color:var(--rock); margin-bottom:8px;">
+          🪙 <span id="shop-tokens">0</span>
+        </div>
+      </div>
+      
+      <div class="shop-grid">
+        <div class="skin-card" data-skin="0">
+          <div class="skin-preview" style="background:linear-gradient(135deg,#ffd77f,#ffb74d);">
+            <div class="preview-body"></div>
+          </div>
+          <div class="skin-info">
+            <div>
+              <div class="skin-name">Gold</div>
+              <div class="store-desc">Default Skin</div>
+            </div>
+            <div class="skin-price">Free</div>
+          </div>
+          <button class="btn btn-sm shop-btn" data-skin="0">Owned</button>
+        </div>
+        <div class="skin-card" data-skin="1">
+          <div class="skin-preview" style="background:linear-gradient(135deg,#b8e0ff,#5bb7ff);">
+            <div class="preview-body"></div>
+          </div>
+          <div class="skin-info">
+            <div>
+              <div class="skin-name">Ice</div>
+              <div class="store-desc">Cool & refreshing</div>
+            </div>
+            <div class="skin-price">150</div>
+          </div>
+          <button class="btn btn-sm shop-btn" data-skin="1">Buy</button>
+        </div>
+        <div class="skin-card" data-skin="2">
+          <div class="skin-preview" style="background:linear-gradient(135deg,#ff9ca8,#ff674a);">
+            <div class="preview-body"></div>
+          </div>
+          <div class="skin-info">
+            <div>
+              <div class="skin-name">Fire</div>
+              <div class="store-desc">Bright glowing aura</div>
+            </div>
+            <div class="skin-price">200</div>
+          </div>
+          <button class="btn btn-sm shop-btn" data-skin="2">Buy</button>
+        </div>
+        <div class="skin-card" data-skin="3">
+          <div class="skin-preview" style="background:linear-gradient(135deg,#b76bff,#7531e0);">
+            <div class="preview-body"></div>
+          </div>
+          <div class="skin-info">
+            <div>
+              <div class="skin-name">Neon</div>
+              <div class="store-desc">Glowing futuristic</div>
+            </div>
+            <div class="skin-price">300</div>
+          </div>
+          <button class="btn btn-sm shop-btn" data-skin="3">Buy</button>
+        </div>
+        <div class="skin-card" data-skin="4">
+          <div class="skin-preview" style="background:linear-gradient(135deg,#ffd3ff,#ff88ff);">
+            <div class="preview-body"></div>
+          </div>
+          <div class="skin-info">
+            <div>
+              <div class="skin-name">Mythic</div>
+              <div class="store-desc">Rare and legendary</div>
+            </div>
+            <div class="skin-price">450</div>
+          </div>
+          <button class="btn btn-sm shop-btn" data-skin="4">Buy</button>
+        </div>
+      </div>
+      
+      <div class="choice-row" style="margin:8px 0;">
+        <button class="option-btn diff-btn" data-diff="easy">Easy</button>
+        <button class="option-btn diff-btn selected" data-diff="medium">Medium</button>
+        <button class="option-btn diff-btn" data-diff="hard">Hard</button>
+      </div>
+      
+      <div class="shop-actions">
+        <button class="btn btn-sm" id="shop-start-btn">🚀 Start Game</button>
+        <button class="btn secondary btn-sm" id="shop-exit-btn">🏠 Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="gameover-screen" class="overlay hidden">
+    <div class="card">
+      <h1 class="title">Game <span>Over</span></h1>
+      <p class="subtitle" id="final-world">World: Desert</p>
+      <p class="new-best" id="new-best-label">🏆 New High Score!</p>
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="stat-label">Score</div>
+          <div class="stat-value" id="final-score">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Best</div>
+          <div class="stat-value" id="final-best">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">🪙 Tokens</div>
+          <div class="stat-value" id="final-tokens">0</div>
+        </div>
+      </div>
+      <button class="btn" id="retry-btn">🔄 Retry</button>
+      <button class="btn secondary" id="menu-btn">🏠 Main Menu</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  "use strict";
+
+  const GameState = { START:'start', PLAYING:'playing', GAMEOVER:'gameover' };
+  let state = GameState.START;
+
+  let score = 0;
+  let bestScore = 0;
+  let tokenCount = 0;
+  let unlockedSkins = [true, false, false, false, false];
+
+  try {
+      tokenCount = parseInt(localStorage.getItem('cf_tokens')) || 0;
+      bestScore = parseInt(localStorage.getItem('cf_best')) || 0;
+      const savedSkins = localStorage.getItem('cf_skins');
+      if (savedSkins) unlockedSkins = JSON.parse(savedSkins);
+  } catch(e) {}
+
+  const CONFIG = {
+    gravity: -26,
+    flapImpulse: 8.2,
+    maxFallSpeed: -16,
+    pipeSpeed: 6.2,
+    pipeSpeedMax: 9.5,
+    pipeGap: 4.4,
+    pipeGapMin: 3.4,
+    pipeSpawnDist: 7.5,
+    pipeRadius: 0.9,
+    birdX: 0,
+    worldFloorY: -4.2,
+    worldCeilY: 6.5,
+  };
+
+  const DIFFICULTY_MAP = {
+    easy: 0.28,
+    medium: 0.55,
+    hard: 1,
+  };
+
+  const SKIN_LIST = [
+    { name:'Gold', cost:0, desc:'Default golden appearance' },
+    { name:'Ice', cost:150, desc:'Cool and sleek texture' },
+    { name:'Fire', cost:200, desc:'Bright and explosive fire pattern' },
+    { name:'Neon', cost:300, desc:'Futuristic glowing cyber style' },
+    { name:'Mythic', cost:450, desc:'Extremely rare mythic skin' },
+  ];
+
+  const SKIN_COLORS = [
+    { body: 0xffb84d, belly: 0xffe6b3, wing: 0xe69500, beak: 0xd95d00 }, // Gold
+    { body: 0xb3e5fc, belly: 0xe1f5fe, wing: 0x4fc3f7, beak: 0xffb74d }, // Ice
+    { body: 0xff5722, belly: 0xffccbc, wing: 0xbf360c, beak: 0xffff00 }, // Fire
+    { body: 0xe040fb, belly: 0xf3e5f5, wing: 0xaa00ff, beak: 0x00e5ff }, // Neon
+    { body: 0xffd700, belly: 0xfffde7, wing: 0xff1493, beak: 0xff4500 }  // Mythic
+  ];
+
+  const WORLD_DEFS = [
+    {
+      name: 'Desert',
+      subtitle: 'Sands, legends, and ancient stone pillars',
+      skyTop: '#3a2a5c',
+      skyMid: '#a3477a',
+      skyBottom: '#ff8a5c',
+      sun: '#ffd37a',
+      groundColor: 0xd9a066,
+      ridgeColor: 0xb97a44,
+      mountainColors: [0x4b2f57, 0x6b3a55, 0x9a4a45],
+      tokenColor: 0xffdf72
+    },
+    {
+      name: 'Forest',
+      subtitle: 'Giant trees and magical green columns',
+      skyTop: '#2f3f1c',
+      skyMid: '#567345',
+      skyBottom: '#9aba7f',
+      sun: '#ffe38f',
+      groundColor: 0x6f8f54,
+      ridgeColor: 0x4e6c3f,
+      mountainColors: [0x1f3f1e, 0x3d5a3b, 0x6b8b5d],
+      tokenColor: 0x99e269
+    },
+    {
+      name: 'Beach',
+      subtitle: 'Beautiful ocean breeze and coastal reefs',
+      skyTop: '#1e4f75',
+      skyMid: '#3a8db0',
+      skyBottom: '#a5d9ef',
+      sun: '#ffe9a1',
+      groundColor: 0xd1c08d,
+      ridgeColor: 0xb59061,
+      mountainColors: [0x254c6d, 0x4c7f99, 0x87b1cb],
+      tokenColor: 0x8ff4ff
+    },
+    {
+      name: 'Fantasy',
+      subtitle: 'Future tech and glowing mystic ruins',
+      skyTop: '#211334',
+      skyMid: '#4c2f74',
+      skyBottom: '#9a6dce',
+      sun: '#d9b8ff',
+      groundColor: 0x533f6c,
+      ridgeColor: 0x3a2650,
+      mountainColors: [0x2d124d, 0x5c2b8b, 0x8c6ad1],
+      tokenColor: 0xff92f7
+    }
+  ];
+
+  /* DOM REFS */
+  const canvas = document.getElementById('three-canvas');
+  const loadingEl = document.getElementById('loading');
+  const scoreDisplay = document.getElementById('score-display');
+  const bestInline = document.getElementById('best-inline');
+  const tokenInline = document.getElementById('token-inline');
+  const startScreen = document.getElementById('start-screen');
+  const gameoverScreen = document.getElementById('gameover-screen');
+  const worldButtons = Array.from(document.querySelectorAll('.world-btn'));
+  const diffButtons = Array.from(document.querySelectorAll('.diff-btn'));
+  const skinButtons = Array.from(document.querySelectorAll('.skin-btn'));
+  const startBtn = document.getElementById('start-btn');
+  const openShopBtn = document.getElementById('open-shop-btn');
+  const shopScreen = document.getElementById('shop-screen');
+  const shopExitBtn = document.getElementById('shop-exit-btn');
+  const shopStartBtn = document.getElementById('shop-start-btn');
+  const retryBtn = document.getElementById('retry-btn');
+  const finalScoreEl = document.getElementById('final-score');
+  const finalBestEl = document.getElementById('final-best');
+  const finalWorldEl = document.getElementById('final-world');
+  const finalTokensEl = document.getElementById('final-tokens');
+  const menuBtn = document.getElementById('menu-btn');
+  const shopButtons = Array.from(document.querySelectorAll('.shop-btn'));
+  const newBestLabel = document.getElementById('new-best-label');
+  const shopTokensEl = document.getElementById('shop-tokens');
+
+  let selectedWorld = 0;
+  let selectedDifficulty = 'medium';
+  let selectedSkin = 0;
+  let tokens = [];
+
+  function currentWorld(){ return WORLD_DEFS[selectedWorld]; }
+  function currentSkin(){
+    const skinIndex = unlockedSkins[selectedSkin] ? selectedSkin : 0;
+    return SKIN_COLORS[skinIndex];
+  }
+  function currentDifficultyWeight(){ return DIFFICULTY_MAP[selectedDifficulty] || DIFFICULTY_MAP.medium; }
+
+  function updateHud(){
+    tokenInline.textContent = tokenCount;
+    bestInline.textContent = bestScore;
+    if(shopTokensEl) shopTokensEl.textContent = tokenCount;
+  }
+
+  function sfxError(){
+    beep(240, 0.18, 'square', 0.12, 0);
+  }
+
+  function sfxSelect(freq){
+    ensureAudio();
+    if(!audioCtx) return;
+    beep(freq, 0.12, 'sine', 0.16, 80);
+  }
+
+  function collectToken(token){
+    tokenCount += 1;
+    try { localStorage.setItem('cf_tokens', tokenCount); } catch(e){}
+    updateHud();
+    sfxScore();
+    scene.remove(token.mesh);
+  }
+
+  function clearTokens(){
+    tokens.forEach(t=>scene.remove(t.mesh));
+    tokens = [];
+  }
+
+  function applyWorldTheme(){
+    const theme = currentWorld();
+    document.documentElement.style.setProperty('--sky-top', theme.skyTop);
+    document.documentElement.style.setProperty('--sky-mid', theme.skyMid);
+    document.documentElement.style.setProperty('--sky-bottom', theme.skyBottom);
+    document.documentElement.style.setProperty('--sun', theme.sun);
+    const sunEl = document.getElementById('sun');
+    if(sunEl){
+      sunEl.style.background = `radial-gradient(circle at 50% 50%, ${theme.sun} 0%, rgba(255,211,122,0.55) 45%, rgba(255,211,122,0) 72%)`;
+    }
+    const subtitle = document.querySelector('#start-screen .subtitle');
+    if(subtitle){ subtitle.textContent = theme.subtitle; }
+  }
+
+  function spawnToken(xPos, yPos){
+    const theme = currentWorld();
+    const mat = new THREE.MeshStandardMaterial({
+      color: theme.tokenColor,
+      emissive: theme.tokenColor,
+      emissiveIntensity: 0.35,
+      roughness: 0.25,
+      metalness: 0.65,
+    });
+    const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 0), mat);
+    mesh.position.set(xPos, yPos, 0);
+    mesh.castShadow = false;
+    scene.add(mesh);
+    tokens.push({ mesh, x: xPos, y: yPos });
+  }
+
+  let audioCtx = null;
+  function ensureAudio(){
+    if(!audioCtx){
+      try{ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch(e){ audioCtx = null; }
+    }
+    if(audioCtx && audioCtx.state === 'suspended'){
+      audioCtx.resume();
+    }
+  }
+
+  let musicInterval = null;
+  function startMusic(){
+    if(!audioCtx || musicInterval) return;
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    const chords = [
+      [110, 138.59, 165],
+      [123.47, 155.56, 196],
+      [130.81, 164.81, 196],
+      [98.0, 123.47, 155.56]
+    ];
+    let chordIndex = 0;
+    const playChord = () => {
+      const now = audioCtx.currentTime + 0.1;
+      const chord = chords[chordIndex % chords.length];
+      chord.forEach(freq => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(0.07, now + 0.4);
+        gain.gain.linearRampToValueAtTime(0.03, now + 2.4);
+        gain.gain.linearRampToValueAtTime(0, now + 3.0);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 3.0);
+      });
+      chordIndex += 1;
+    };
+    playChord();
+    musicInterval = setInterval(playChord, 2800);
+  }
+  function stopMusic(){
+    if(musicInterval){ clearInterval(musicInterval); musicInterval = null; }
+  }
+  function beep(freq, duration, type, volume, glide){
+    if(!audioCtx) return;
+    const t0 = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    if(glide) osc.frequency.exponentialRampToValueAtTime(Math.max(freq+glide,20), t0+duration);
+    gain.gain.setValueAtTime(volume||0.15, t0);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0+duration);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(t0); osc.stop(t0+duration);
+  }
+  function sfxFlap(){ beep(520, 0.11, 'triangle', 0.12, 260); }
+  function sfxScore(){ beep(880, 0.14, 'sine', 0.14, 220); setTimeout(()=>beep(1180,0.16,'sine',0.12,120), 60); }
+  function sfxHit(){ beep(140, 0.35, 'sawtooth', 0.18, -80); }
+
+  let scene, camera, renderer;
+  let bird, birdWings = [];
+  let groundTiles = [];
+  let mountainLayers = [];
+  let pipes = []; 
+  let clock;
+
+  const GROUND_TILE_WIDTH = 8;
+  const GROUND_TILE_COUNT = 6;
+
+  function initThree(){
+    scene = new THREE.Scene();
+
+    camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 200);
+    camera.position.set(0, 1.4, 11);
+    camera.lookAt(0, 0.4, 0);
+
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias:true, alpha:true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const ambient = new THREE.AmbientLight(0xffb98a, 0.65);
+    scene.add(ambient);
+
+    const sun = new THREE.DirectionalLight(0xffe1a8, 1.15);
+    sun.position.set(-6, 10, 6);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.left = -14;
+    sun.shadow.camera.right = 14;
+    sun.shadow.camera.top = 14;
+    sun.shadow.camera.bottom = -14;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 40;
+    scene.add(sun);
+
+    const rim = new THREE.DirectionalLight(0x7a4ca0, 0.4);
+    rim.position.set(6, 2, -6);
+    scene.add(rim);
+
+    buildMountains();
+    buildGround();
+    buildBird();
+
+    clock = new THREE.Clock();
+  }
+
+  function buildMountains(){
+    const theme = currentWorld();
+    const layerDefs = [
+      { z:-22, color:theme.mountainColors[0], height:5.5, speed:0.35, count:7, yBase:-1.5 },
+      { z:-16, color:theme.mountainColors[1], height:4.2, speed:0.6, count:8, yBase:-2.2 },
+      { z:-10, color:theme.mountainColors[2], height:3.2, speed:1.0, count:9, yBase:-3.0 },
+    ];
+    layerDefs.forEach(def=>{
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color:def.color, roughness:1, flatShading:true });
+      const spacing = 6;
+      for(let i=0;i<def.count;i++){
+        const w = 3 + Math.random()*3;
+        const h = def.height * (0.6 + Math.random()*0.8);
+        const geo = new THREE.ConeGeometry(w*0.6, h, 4);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(i*spacing - (def.count*spacing)/2, def.yBase + h/2, def.z);
+        mesh.rotation.y = Math.random()*Math.PI;
+        group.add(mesh);
+      }
+      group.userData.speed = def.speed;
+      group.userData.spacing = def.count*spacing;
+      scene.add(group);
+      mountainLayers.push(group);
+    });
+  }
+
+  function buildGround(){
+    const theme = currentWorld();
+    const sandMat = new THREE.MeshStandardMaterial({ color:theme.groundColor, roughness:0.95 });
+    const edgeMat = new THREE.MeshStandardMaterial({ color:theme.ridgeColor, roughness:0.9 });
+    for(let i=0;i<GROUND_TILE_COUNT;i++){
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(GROUND_TILE_WIDTH, 1, 6), sandMat);
+      base.position.y = -0.5;
+      base.receiveShadow = true;
+      g.add(base);
+      for(let j=0;j<3;j++){
+        const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,5.6,8), edgeMat);
+        ridge.rotation.z = Math.PI/2;
+        ridge.rotation.x = Math.PI/2 * 0;
+        ridge.position.set(-GROUND_TILE_WIDTH/2 + j*(GROUND_TILE_WIDTH/3) + 1, 0.05, 0);
+        ridge.receiveShadow = true;
+        g.add(ridge);
+      }
+      g.position.set(i*GROUND_TILE_WIDTH - GROUND_TILE_WIDTH*2, CONFIG.worldFloorY, 0);
+      scene.add(g);
+      groundTiles.push(g);
+    }
+  }
+
+  const BIRD_RADIUS = 0.42;
+
+  function buildBird(){
+    bird = new THREE.Group();
+    const skin = currentSkin();
+    const bodyMat = new THREE.MeshStandardMaterial({ color:skin.body, roughness:0.5, metalness:0.05 });
+    const bellyMat = new THREE.MeshStandardMaterial({ color:skin.belly, roughness:0.6 });
+    const beakMat = new THREE.MeshStandardMaterial({ color:skin.beak, roughness:0.4 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color:0x2b1a2e, roughness:0.3 });
+    const wingMat = new THREE.MeshStandardMaterial({ color:skin.wing, roughness:0.55 });
+
+    const body = new THREE.Mesh(new THREE.SphereGeometry(BIRD_RADIUS, 24, 24), bodyMat);
+    body.scale.set(1.1, 0.95, 1.0);
+    body.castShadow = true;
+    bird.add(body);
+
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), bellyMat);
+    belly.position.set(0.1, -0.1, 0.2);
+    bird.add(belly);
+
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.35, 8), beakMat);
+    beak.rotation.z = -Math.PI/2;
+    beak.position.set(0.48, -0.02, 0);
+    beak.castShadow = true;
+    bird.add(beak);
+
+    const eyeGeo = new THREE.SphereGeometry(0.07, 10, 10);
+    const eye = new THREE.Mesh(eyeGeo, eyeMat);
+    eye.position.set(0.25, 0.15, 0.3);
+    bird.add(eye);
+    
+    const eyeHighlight = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), new THREE.MeshBasicMaterial({color:0xffffff}));
+    eyeHighlight.position.set(0.28, 0.18, 0.34);
+    bird.add(eyeHighlight);
+
+    [-1,1].forEach(side=>{
+      const wingGroup = new THREE.Group();
+      const wing = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 4), wingMat);
+      wing.scale.set(1, 1, 0.3);
+      wing.rotation.z = Math.PI/2;
+      wing.position.set(-0.05, 0, 0);
+      wing.castShadow = true;
+      wingGroup.add(wing);
+      wingGroup.position.set(-0.05, 0.02, side * 0.35);
+      bird.add(wingGroup);
+      birdWings.push(wingGroup);
+    });
+
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.4, 4), wingMat);
+    tail.rotation.z = -Math.PI/2;
+    tail.position.set(-0.5, 0.02, 0);
+    bird.add(tail);
+
+    bird.position.set(CONFIG.birdX, 1, 0);
+    scene.add(bird);
+  }
+
+  function makePillar(height, flipped) {
+    const g = new THREE.Group();
+    
+    const pipeMat = new THREE.MeshStandardMaterial({ 
+        color: 0x73d02b, 
+        roughness: 0.6,
+        side: THREE.DoubleSide
+    });
+
+    const bodyGeo = new THREE.BoxGeometry(1.4, height, 0.05);
+    const body = new THREE.Mesh(bodyGeo, pipeMat);
+    body.position.y = height / 2;
+    g.add(body);
+
+    const darkMat = new THREE.MeshStandardMaterial({ 
+      color: 0x5a9e29, 
+      roughness: 0.7,
+      side: THREE.DoubleSide
+    });
+    for(let i=1; i<4; i++){
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 0.05, 0.06),
+        darkMat
+      );
+      stripe.position.y = i * height / 4;
+      g.add(stripe);
+    }
+
+    const capHeight = 0.4;
+    const capWidth = 1.8;
+    const capMat = new THREE.MeshStandardMaterial({ 
+      color: 0x4CAF50, 
+      roughness: 0.5,
+      side: THREE.DoubleSide
+    });
+    const capGeo = new THREE.BoxGeometry(capWidth, capHeight, 0.06);
+    const cap = new THREE.Mesh(capGeo, capMat);
+    cap.position.y = flipped ? height - capHeight / 2 : capHeight / 2;
+    g.add(cap);
+
+    const rimMat = new THREE.MeshStandardMaterial({ 
+      color: 0x2E7D32, 
+      roughness: 0.5,
+      side: THREE.DoubleSide
+    });
+    const rim = new THREE.Mesh(
+      new THREE.BoxGeometry(capWidth + 0.1, 0.06, 0.07),
+      rimMat
+    );
+    rim.position.y = flipped ? height + capHeight/2 : -capHeight/2;
+    g.add(rim);
+
+    if (flipped) {
+        g.rotation.z = Math.PI;
+    }
+
+    return g;
+  }
+
+  function spawnPipe(xPos, difficulty){
+    const gap = Math.max(CONFIG.pipeGapMin, CONFIG.pipeGap - difficulty * 0.8);
+    const rangeY = 3.0;
+    const gapY = (Math.random() * 2 - 1) * rangeY;
+
+    const totalHeight = 10;
+    const topHeight = Math.max((totalHeight / 2) - gapY - gap / 2, 0.5);
+    const botHeight = Math.max((totalHeight / 2) + gapY - gap / 2, 0.5);
+
+    const pillarPair = new THREE.Group();
+    
+    const bottomPillar = makePillar(botHeight, false);
+    bottomPillar.position.y = CONFIG.worldFloorY + 0.4;
+    pillarPair.add(bottomPillar);
+
+    const topPillar = makePillar(topHeight, true);
+    topPillar.position.y = CONFIG.worldCeilY - 0.4;
+    pillarPair.add(topPillar);
+
+    pillarPair.position.x = xPos;
+    pillarPair.position.z = 0;
+    scene.add(pillarPair);
+
+    pipes.push({ 
+      group: pillarPair, 
+      x: xPos, 
+      gapY: gapY, 
+      gapSize: gap, 
+      passed: false 
+    });
+    
+    spawnToken(xPos, gapY);
+  }
+
+  let velocity = 0;
+  let distanceTraveled = 0;
+  let nextSpawnDist = 0;
+  let difficulty = 0;
+  let currentPipeSpeed = CONFIG.pipeSpeed;
+
+  function resetGame(){
+    velocity = 0;
+    score = 0;
+    distanceTraveled = 0;
+    difficulty = currentDifficultyWeight();
+    currentPipeSpeed = CONFIG.pipeSpeed;
+    nextSpawnDist = 6;
+    bird.position.set(CONFIG.birdX, 1, 0);
+    bird.rotation.z = 0;
+
+    pipes.forEach(p=>scene.remove(p.group));
+    pipes = [];
+    clearTokens();
+
+    scoreDisplay.textContent = '0';
+    updateHud();
+  }
+
+  function startGame(){
+    ensureAudio();
+    resetGame();
+    state = GameState.PLAYING;
+    startScreen.classList.add('hidden');
+    shopScreen.classList.add('hidden');
+    gameoverScreen.classList.add('hidden');
+    scoreDisplay.classList.add('show');
+  }
+
+  function flap(){
+    if(state === GameState.START){
+      startGame();
+      velocity = CONFIG.flapImpulse;
+      sfxFlap();
+      return;
+    }
+    if(state !== GameState.PLAYING) return;
+    velocity = CONFIG.flapImpulse;
+    sfxFlap();
+  }
+
+  function endGame(){
+    state = GameState.GAMEOVER;
+    sfxHit();
+    if(score > bestScore){
+      bestScore = score;
+      try { localStorage.setItem('cf_best', bestScore); } catch(e){}
+      newBestLabel.classList.add('show');
+    } else {
+      newBestLabel.classList.remove('show');
+    }
+    finalScoreEl.textContent = score;
+    finalBestEl.textContent = bestScore;
+    finalWorldEl.textContent = `World: ${currentWorld().name}`;
+    finalTokensEl.textContent = tokenCount;
+    bestInline.textContent = bestScore;
+    gameoverScreen.classList.remove('hidden');
+    scoreDisplay.classList.remove('show');
+  }
+
+  function checkCollisions(){
+    if(bird.position.y - BIRD_RADIUS < CONFIG.worldFloorY + 0.55){
+      bird.position.y = CONFIG.worldFloorY + 0.55 + BIRD_RADIUS;
+      return true;
+    }
+    if(bird.position.y + BIRD_RADIUS > CONFIG.worldCeilY){
+      bird.position.y = CONFIG.worldCeilY - BIRD_RADIUS;
+      velocity = 0;
+    }
+
+    for(const p of pipes){
+      const dx = Math.abs(p.x - CONFIG.birdX);
+      if(dx < 1.4/2 + BIRD_RADIUS + 0.05){
+        const halfGap = p.gapSize/2 - 0.06;
+        const inGap = (bird.position.y > p.gapY - halfGap) && (bird.position.y < p.gapY + halfGap);
+        if(!inGap) return true;
+      }
+      if(!p.passed && p.x < CONFIG.birdX - CONFIG.pipeRadius){
+        p.passed = true;
+        score++;
+        scoreDisplay.textContent = score;
+        sfxScore();
+      }
+    }
+    
+    for(const t of tokens){
+      const dx = Math.abs(t.x - CONFIG.birdX);
+      const dy = Math.abs(t.y - bird.position.y);
+      if(dx < 0.65 && dy < 0.65){
+        collectToken(t);
+      }
+    }
+    tokens = tokens.filter(t=>scene.children.includes(t.mesh));
+    return false;
+  }
+
+  function update(dt){
+    dt = Math.min(dt, 0.05);
+    const t = performance.now()/1000;
+
+    if(state === GameState.PLAYING){
+      velocity += CONFIG.gravity * dt;
+      velocity = Math.max(velocity, CONFIG.maxFallSpeed);
+      bird.position.y += velocity * dt;
+
+      const targetTilt = THREE.MathUtils.clamp(velocity/CONFIG.flapImpulse, -1, 1) * 0.5;
+      bird.rotation.z += (targetTilt - bird.rotation.z) * Math.min(1, dt*10);
+
+      difficulty = currentDifficultyWeight();
+      currentPipeSpeed = CONFIG.pipeSpeed + (CONFIG.pipeSpeedMax-CONFIG.pipeSpeed)*difficulty;
+
+      distanceTraveled += currentPipeSpeed * dt;
+      if(distanceTraveled > nextSpawnDist){
+        spawnPipe(14, difficulty);
+        nextSpawnDist = distanceTraveled + CONFIG.pipeSpawnDist;
+      }
+
+      pipes.forEach(p=>{
+        p.x -= currentPipeSpeed * dt;
+        p.group.position.x = p.x;
+      });
+      tokens.forEach(t=>{
+        t.x -= currentPipeSpeed * dt;
+        t.mesh.position.x = t.x;
+        t.mesh.position.y = t.y + Math.sin(performance.now()/350 + t.x)*0.18;
+      });
+      pipes = pipes.filter(p=>{
+        if(p.x < -14){ scene.remove(p.group); return false; }
+        return true;
+      });
+      tokens = tokens.filter(t=>{
+        if(t.x < -14){ scene.remove(t.mesh); return false; }
+        return true;
+      });
+
+      if(checkCollisions()) endGame();
+
+    } else if(state === GameState.START){
+      bird.position.y = 1 + Math.sin(t*1.6)*0.3;
+      bird.rotation.z = Math.sin(t*1.6)*0.12;
+    } else if(state === GameState.GAMEOVER){
+      bird.rotation.z += (Math.PI/2 - bird.rotation.z) * Math.min(1, dt*6);
+      if(bird.position.y > CONFIG.worldFloorY + 0.9){
+        velocity += CONFIG.gravity*dt;
+        bird.position.y += velocity*dt;
+      }
+    }
+
+    const flapSpeed = state===GameState.PLAYING ? (6 + Math.max(0,velocity)*0.8) : 4;
+    birdWings.forEach((w,i)=>{
+      const phase = t*flapSpeed + i*Math.PI;
+      w.rotation.x = Math.sin(phase)*0.6 + 0.2;
+    });
+
+    const groundSpeed = state===GameState.PLAYING ? currentPipeSpeed : 1.2;
+    groundTiles.forEach(g=>{
+      g.position.x -= groundSpeed*dt;
+      if(g.position.x < -GROUND_TILE_WIDTH*3){
+        g.position.x += GROUND_TILE_WIDTH*GROUND_TILE_COUNT;
+      }
+    });
+
+    mountainLayers.forEach(layer=>{
+      const speed = (state===GameState.PLAYING ? currentPipeSpeed : 1) * layer.userData.speed;
+      layer.position.x -= speed*dt;
+      if(layer.position.x < -layer.userData.spacing){
+        layer.position.x += layer.userData.spacing;
+      }
+    });
+
+    camera.position.y = 1.4 + Math.sin(t*0.5)*0.05;
+  }
+
+  function animate(){
+    requestAnimationFrame(animate);
+    const dt = clock.getDelta();
+    update(dt);
+    renderer.render(scene, camera);
+  }
+
+  function onFlapInput(e){
+    if(e){
+      if(e.type === 'keydown' && e.code !== 'Space' && e.code !== 'ArrowUp') return;
+      e.preventDefault();
+    }
+    flap();
+  }
+
+  function chooseWorld(index){
+    selectedWorld = index;
+    worldButtons.forEach((btn,i)=> btn.classList.toggle('selected', i===index));
+    applyWorldTheme();
+    sfxSelect(560 + index * 70);
+  }
+
+  function chooseDifficulty(level){
+    selectedDifficulty = level;
+    diffButtons.forEach(btn=> btn.classList.toggle('selected', btn.dataset.diff === level));
+    difficulty = currentDifficultyWeight();
+    sfxSelect(level === 'easy' ? 380 : level === 'hard' ? 620 : 500);
+  }
+
+  function updateSkinButtons(){
+    skinButtons.forEach((btn,i)=>{
+      const unlocked = unlockedSkins[i];
+      btn.classList.toggle('selected', i===selectedSkin && unlocked);
+      btn.classList.toggle('locked', !unlocked);
+      btn.disabled = !unlocked;
+      const label = btn.querySelector('span');
+      if(label){
+        label.textContent = unlocked ? (SKIN_LIST[i].cost === 0 ? 'Free' : 'Owned') : `Buy ${SKIN_LIST[i].cost}`;
+      }
+    });
+  }
+
+  function updateStoreUI(){
+    shopButtons.forEach(btn=>{
+      const index = Number(btn.dataset.skin);
+      if(unlockedSkins[index]){
+        btn.textContent = 'Owned ✅';
+        btn.disabled = true;
+        btn.classList.add('owned');
+      } else {
+        btn.textContent = `Buy ${SKIN_LIST[index].cost}`;
+        btn.disabled = false;
+        btn.classList.remove('owned');
+      }
+    });
+  }
+
+  function chooseSkin(index){
+    if(!unlockedSkins[index]){
+      buySkin(index);
+      return;
+    }
+    selectedSkin = index;
+    updateSkinButtons();
+    if(bird){
+      scene.remove(bird);
+      birdWings = [];
+      bird = null;
+      buildBird();
+    }
+    sfxSelect(520 + index*40);
+  }
+
+  function buySkin(index){
+    if(unlockedSkins[index] || SKIN_LIST[index].cost === 0) return;
+    if(tokenCount < SKIN_LIST[index].cost){
+      sfxError();
+      return;
+    }
+    tokenCount -= SKIN_LIST[index].cost;
+    unlockedSkins[index] = true;
+    
+    try {
+        localStorage.setItem('cf_tokens', tokenCount);
+        localStorage.setItem('cf_skins', JSON.stringify(unlockedSkins));
+    } catch(e){}
+
+    selectedSkin = index;
+    updateHud();
+    updateSkinButtons();
+    updateStoreUI();
+    if(bird){
+      scene.remove(bird);
+      birdWings = [];
+      bird = null;
+      buildBird();
+    }
+    sfxSelect(720);
+  }
+
+  function showMenu(){
+    resetGame();
+    state = GameState.START;
+    startScreen.classList.remove('hidden');
+    shopScreen.classList.add('hidden');
+    gameoverScreen.classList.add('hidden');
+    ensureAudio();
+    startMusic();
+    updateHud();
+  }
+
+  function showShop(){
+    startScreen.classList.add('hidden');
+    shopScreen.classList.remove('hidden');
+    ensureAudio();
+    startMusic();
+    updateHud();
+    updateStoreUI();
+  }
+
+  // ===== Event Listeners =====
+  worldButtons.forEach((btn,i)=> btn.addEventListener('click', function(e){ e.stopPropagation(); chooseWorld(i); }));
+  diffButtons.forEach(btn=> btn.addEventListener('click', function(e){ e.stopPropagation(); chooseDifficulty(btn.dataset.diff); }));
+  skinButtons.forEach((btn,i)=> btn.addEventListener('click', function(e){ e.stopPropagation(); chooseSkin(i); }));
+  shopButtons.forEach(btn=> btn.addEventListener('click', function(e){ e.stopPropagation(); buySkin(Number(btn.dataset.skin)); }));
+
+  window.addEventListener('keydown', onFlapInput);
+  canvas.addEventListener('pointerdown', onFlapInput);
+  
+  startBtn.addEventListener('click', function(e){ e.stopPropagation(); flap(); });
+  openShopBtn.addEventListener('click', function(e){ e.stopPropagation(); showShop(); });
+  shopExitBtn.addEventListener('click', function(e){ e.stopPropagation(); showMenu(); });
+  shopStartBtn.addEventListener('click', function(e){ e.stopPropagation(); flap(); });
+  retryBtn.addEventListener('click', function(e){ e.stopPropagation(); startGame(); });
+  menuBtn.addEventListener('click', function(e){ e.stopPropagation(); showMenu(); });
+
+  function onResize(){
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+  window.addEventListener('resize', onResize);
+
+  function spawnClouds(){
+    const skyLayer = document.getElementById('sky-layer');
+    for(let i=0;i<6;i++){
+      const c = document.createElement('div');
+      c.className = 'cloud';
+      const w = 80 + Math.random()*140;
+      const h = w*0.35;
+      c.style.width = w+'px';
+      c.style.height = h+'px';
+      c.style.top = (10 + Math.random()*45)+'%';
+      c.style.left = (Math.random()*120-10)+'%';
+      const dur = 40 + Math.random()*40;
+      c.style.animation = `driftCloud ${dur}s linear infinite`;
+      c.style.animationDelay = (-Math.random()*dur)+'s';
+      skyLayer.appendChild(c);
+    }
+    const styleTag = document.createElement('style');
+    styleTag.textContent = `
+      @keyframes driftCloud {
+        from { transform: translateX(0); }
+        to { transform: translateX(-140vw); }
+      }`;
+    document.head.appendChild(styleTag);
+  }
+
+  function boot(){
+    applyWorldTheme();
+    initThree();
+    spawnClouds();
+    loadingEl.style.display = 'none';
+    updateHud();
+    updateSkinButtons();
+    updateStoreUI();
+    animate();
+    showMenu();
+  }
+
+  if(document.readyState === 'complete'){ boot(); }
+  else { window.addEventListener('load', boot); }
+
+})();
+</script>
+</body>
+</html>
